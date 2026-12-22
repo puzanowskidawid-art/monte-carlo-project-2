@@ -1,5 +1,5 @@
 import numpy as np
-from src.gbm import bm, gbm, A, bm_stratified
+from src.gbm import bm, gbm, A, bm_stratified, Black_Scholes
 
 def cmc_estimator(R, n, C, r, sigma2, S0, K, rng):
     B = bm(n, R, rng)
@@ -52,4 +52,19 @@ def antithetic_estimator(R, n, C, r, sigma2, S0, K, rng):
     pair_means = 0.5 * (payoffs_pos + payoffs_neg)
     estimate = np.mean(pair_means)
     se = np.std(pair_means, ddof=1) / np.sqrt(half_R)
+    return estimate, se
+
+def control_variate_estimator(R, n, C, r, sigma2, S0, K, rng):
+    B = bm(n, R, rng)
+    S = gbm(B, S0, r, sigma2)
+    Y = A(S, K, r, C)
+    X = A(S, K, r, np.inf)
+    mu_X = Black_Scholes(S0, r, sigma2, K)
+    cov_matrix = np.cov(Y, X, ddof=1)
+    if cov_matrix[1,1] != 0:
+        b = cov_matrix[0,1] / cov_matrix[1,1]
+    else: b = 0
+    Y_cv = Y - b * (X - mu_X)
+    estimate = np.mean(Y_cv)
+    se = np.std(Y_cv, ddof=1) / np.sqrt(R)
     return estimate, se
